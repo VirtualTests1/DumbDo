@@ -11,6 +11,7 @@ const translations = {
         saveButton: 'Save',
         cancelButton: 'Cancel',
         confirmDelete: 'Are you sure you want to delete this task?',
+        confirmDeleteSelected: 'Are you sure you want to delete the selected task?',
         clearCompletedConfirm: (count) => `Are you sure you want to delete ${count} completed task${count === 1 ? '' : 's'}?`,
         taskAdded: 'Task added',
         taskUpdated: 'Task updated',
@@ -43,6 +44,7 @@ const translations = {
         saveButton: '保存',
         cancelButton: '取消',
         confirmDelete: '确定要删除这个任务吗？',
+        confirmDeleteSelected: '确定要删除选中的任务吗？',
         clearCompletedConfirm: (count) => `确定要删除 ${count} 个已完成的任务吗？`,
         taskAdded: '任务已添加',
         taskUpdated: '任务已更新',
@@ -697,9 +699,23 @@ document.addEventListener('DOMContentLoaded', () => {
     renameListBtn.addEventListener('click', renameCurrentList);
     addListBtn.addEventListener('click', addNewList);
 
-    // Clear completed tasks
+    // Clear completed tasks or delete selected todo
     clearCompletedBtn.addEventListener('click', () => {
         const t = translations[currentLang];
+        
+        // If editing a todo, delete the selected todo
+        if (editingTodo) {
+            if (confirm(t.confirmDeleteSelected)) {
+                todos[currentList] = todos[currentList].filter(t => t.id !== editingTodo.id);
+                clearEditMode();
+                renderTodos();
+                saveTodos();
+                toastManager.show(t.taskDeleted);
+            }
+            return;
+        }
+        
+        // Otherwise, clear completed tasks
         const currentTodos = todos[currentList];
         const completedCount = currentTodos.filter(todo => todo.completed).length;
         
