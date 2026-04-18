@@ -11,7 +11,7 @@ const { convertLogoToPng } = require('./scripts/convert-logo');
 const { generatePWAManifest } = require('./scripts/pwa-manifest-generator');
 
 // Environment variables
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
 const PIN = process.env.DUMBDO_PIN;
 const SITE_TITLE = process.env.DUMBDO_SITE_TITLE || 'DumbDo';
 const SINGLE_LIST = process.env.SINGLE_LIST === 'true' || false;
