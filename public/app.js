@@ -1,24 +1,97 @@
 import { ToastManager } from './managers/toast.js';
 
+// 语言配置
+const translations = {
+    en: {
+        pageTitle: 'DumbDo - Stupidly Simple Todo List',
+        headerTitle: 'DumbDo',
+        placeholderTitle: 'Title',
+        placeholderDesc: 'Details (optional)',
+        addButton: 'Add',
+        saveButton: 'Save',
+        cancelButton: 'Cancel',
+        confirmDelete: 'Are you sure you want to delete this task?',
+        confirmDeleteSelected: 'Are you sure you want to delete the selected task?',
+        clearCompletedConfirm: (count) => `Are you sure you want to delete ${count} completed task${count === 1 ? '' : 's'}?`,
+        taskAdded: 'Task added',
+        taskUpdated: 'Task updated',
+        taskDeleted: 'Task deleted',
+        taskCompleted: 'Task completed! 🎉',
+        taskUncompleted: 'Task uncompleted',
+        listRenamed: 'List renamed',
+        listAdded: 'New list added',
+        listDeleted: 'List deleted',
+        clearedCompleted: (count) => `Cleared ${count} completed task${count === 1 ? '' : 's'}`,
+        noCompletedToClear: 'No completed tasks to clear',
+        failedToLoad: 'Failed to load todos',
+        failedToSave: 'Failed to save todos',
+        completed: 'Completed',
+        newListName: 'Enter new list name:',
+        deleteListConfirm: (name) => `Are you sure you want to delete "${name}" and all its tasks?`,
+        cannotDeleteList: 'Cannot delete this list',
+        selectList: 'Select todo list',
+        renameList: 'Rename current list',
+        addNewList: 'Add new list',
+        toggleTheme: 'Toggle theme',
+        toggleLanguage: 'Toggle language'
+    },
+    zh: {
+        pageTitle: 'DumbDo - 简单的待办列表',
+        headerTitle: 'DumbDo',
+        placeholderTitle: '标题',
+        placeholderDesc: '详情（可选）',
+        addButton: '添加',
+        saveButton: '保存',
+        cancelButton: '取消',
+        confirmDelete: '确定要删除这个任务吗？',
+        confirmDeleteSelected: '确定要删除选中的任务吗？',
+        clearCompletedConfirm: (count) => `确定要删除 ${count} 个已完成的任务吗？`,
+        taskAdded: '任务已添加',
+        taskUpdated: '任务已更新',
+        taskDeleted: '任务已删除',
+        taskCompleted: '任务已完成！🎉',
+        taskUncompleted: '任务已取消完成',
+        listRenamed: '列表已重命名',
+        listAdded: '新列表已添加',
+        listDeleted: '列表已删除',
+        clearedCompleted: (count) => `已清除 ${count} 个已完成的任务`,
+        noCompletedToClear: '没有已完成的任务需要清除',
+        failedToLoad: '加载待办失败',
+        failedToSave: '保存待办失败',
+        completed: '已完成',
+        newListName: '输入新列表名称：',
+        deleteListConfirm: (name) => `确定要删除"${name}"及其所有任务吗？`,
+        cannotDeleteList: '无法删除此列表',
+        selectList: '选择待办列表',
+        renameList: '重命名当前列表',
+        addNewList: '添加新列表',
+        toggleTheme: '切换主题',
+        toggleLanguage: '切换语言'
+    }
+};
 
 document.addEventListener('DOMContentLoaded', () => {
     // DOM Elements
     const todoForm = document.getElementById('todoForm');
-    const todoInput = document.getElementById('todoInput');
+    const todoTitleInput = document.getElementById('todoTitleInput');
+    const todoDescInput = document.getElementById('todoDescInput');
     const todoList = document.getElementById('todoList');
     const themeToggle = document.getElementById('themeToggle');
+    const langToggle = document.getElementById('langToggle');
+    const langText = document.getElementById('langText');
     const moonIcon = themeToggle.querySelector('.moon');
     const sunIcon = themeToggle.querySelector('.sun');
+    const submitBtn = document.getElementById('submitBtn');
+    const cancelEditBtn = document.getElementById('cancelEditBtn');
     const toastContainer = document.getElementById('toast-container');
     const toastManager = new ToastManager(toastContainer);
-    const pinModal = document.getElementById('pinModal');
-    const pinInputs = [...document.querySelectorAll('.pin-input')];
-    const pinError = document.getElementById('pinError');
     const clearCompletedBtn = document.getElementById('clearCompleted');
     const listSelector = document.getElementById('listSelector');
     const renameListBtn = document.getElementById('renameList');
     const deleteListBtn = document.getElementById('deleteList');
     const addListBtn = document.getElementById('addList');
+    const headerTitle = document.getElementById('header-title');
+    const pageTitle = document.getElementById('page-title');
 
     const listControls = document.getElementById('listControls');
 
@@ -67,18 +140,82 @@ document.addEventListener('DOMContentLoaded', () => {
     // State
     let todos = {};
     let currentList = 'List 1';
+    let editingTodo = null;
+    let currentLang = localStorage.getItem('language') || 'en';
+
+    // Language Management
+    function updateLanguage() {
+        const t = translations[currentLang];
+        langText.textContent = currentLang === 'en' ? 'EN' : '中';
+        
+        todoTitleInput.placeholder = t.placeholderTitle;
+        todoDescInput.placeholder = t.placeholderDesc;
+        submitBtn.textContent = editingTodo ? t.saveButton : t.addButton;
+        cancelEditBtn.textContent = t.cancelButton;
+        
+        listSelector.setAttribute('aria-label', t.selectList);
+        renameListBtn.setAttribute('aria-label', t.renameList);
+        addListBtn.setAttribute('aria-label', t.addNewList);
+        themeToggle.setAttribute('aria-label', t.toggleTheme);
+        langToggle.setAttribute('aria-label', t.toggleLanguage);
+        
+        renderTodos();
+    }
+
+    function toggleLanguage() {
+        currentLang = currentLang === 'en' ? 'zh' : 'en';
+        localStorage.setItem('language', currentLang);
+        document.documentElement.setAttribute('data-lang', currentLang);
+        updateLanguage();
+    }
+
+    // Auto-resize textarea
+    function autoResize(textarea) {
+        textarea.style.height = 'auto';
+        textarea.style.height = Math.min(textarea.scrollHeight, 300) + 'px';
+    }
+
+    // Initialize auto-resize for textareas
+    function setupAutoResize() {
+        const textareas = document.querySelectorAll('.auto-resize');
+        textareas.forEach(textarea => {
+            textarea.addEventListener('input', () => autoResize(textarea));
+            autoResize(textarea);
+        });
+    }
+
+    // Generate unique ID for todos
+    function generateId() {
+        return Date.now().toString(36) + Math.random().toString(36).substr(2);
+    }
+
+    // Convert old data format to new format
+    function convertDataFormat(oldData) {
+        const newData = {};
+        Object.entries(oldData).forEach(([listName, listTodos]) => {
+            newData[listName] = listTodos.map(todo => {
+                if (todo.id && todo.title !== undefined) {
+                    return todo;
+                }
+                return {
+                    id: generateId(),
+                    title: todo.text,
+                    description: '',
+                    completed: todo.completed
+                };
+            });
+        });
+        return newData;
+    }
 
     // List Management
     function initializeLists(data) {
         if (!data || Object.keys(data).length === 0) {
-            // Only create List 1 when there are no lists at all
             todos = { 'List 1': [] };
             currentList = 'List 1';
         } else {
-            // Convert only numeric keys, preserve custom names
             const convertedData = {};
             Object.entries(data).forEach(([key, value]) => {
-                // Only convert numeric keys
                 if (/^\d+$/.test(key)) {
                     const newKey = `List ${Object.keys(convertedData).length + 1}`;
                     convertedData[newKey] = value;
@@ -87,8 +224,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
             
-            todos = convertedData;
-            currentList = Object.keys(convertedData)[0];
+            todos = convertDataFormat(convertedData);
+            currentList = Object.keys(todos)[0];
         }
         
         updateListSelector();
@@ -96,22 +233,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updateListSelector() {
-        // Sort the list keys to ensure List 1 comes first
+        const t = translations[currentLang];
         const sortedKeys = Object.keys(todos).sort((a, b) => {
             if (a === 'List 1') return -1;
             if (b === 'List 1') return 1;
             return a.localeCompare(b);
         });
         
-        // Update the native select
         listSelector.innerHTML = sortedKeys.map(listId => 
             `<option value="${listId}"${listId === currentList ? ' selected' : ''}>${listId}</option>`
         ).join('');
         
-        // Create a custom select
         const customSelect = document.createElement('div');
         customSelect.className = 'custom-select';
-        customSelect.style.display = 'none'; // Explicitly set initial state
+        customSelect.style.display = 'none';
         
         sortedKeys.forEach(listId => {
             const item = document.createElement('div');
@@ -149,7 +284,6 @@ document.addEventListener('DOMContentLoaded', () => {
             customSelect.appendChild(item);
         });
         
-        // Replace the existing custom select if any
         const existingCustomSelect = selectorContainer.querySelector('.custom-select');
         if (existingCustomSelect) {
             const wasVisible = existingCustomSelect.style.display === 'block';
@@ -163,11 +297,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function switchList(listId) {
         currentList = listId;
-        listSelector.value = listId; // Update the native select value
+        listSelector.value = listId;
+        clearEditMode();
         renderTodos();
     }
 
     function addNewList() {
+        const t = translations[currentLang];
         const listCount = Object.keys(todos).length + 1;
         const newListId = `List ${listCount}`;
         todos[newListId] = [];
@@ -175,79 +311,63 @@ document.addEventListener('DOMContentLoaded', () => {
         updateListSelector();
         renderTodos();
         saveTodos();
-        toastManager.show('New list added');
+        toastManager.show(t.listAdded);
     }
 
     async function renameCurrentList() {
-        const newName = prompt('Enter new list name:', currentList);
+        const t = translations[currentLang];
+        const newName = prompt(t.newListName, currentList);
         if (newName && newName.trim() && newName !== currentList && !todos[newName]) {
             const oldName = currentList;
-            const oldTodos = { ...todos };  // Keep a full backup
+            const oldTodos = { ...todos };
             
             try {
-                // Update the data structure
                 todos[newName] = todos[currentList];
                 delete todos[currentList];
                 currentList = newName;
                 
-                // Update UI
                 updateListSelector();
                 
-                // Save changes
                 await saveTodos();
-                toastManager.show('List renamed');
+                toastManager.show(t.listRenamed);
             } catch (error) {
-                // Revert all changes on failure
                 todos = oldTodos;
                 currentList = oldName;
                 updateListSelector();
-                toastManager.show('Failed to save list name change', 'error', false, 5000);
+                toastManager.show(t.failedToSave, 'error', false, 5000);
             }
         }
     }
 
     async function deleteList(listId) {
-        // Don't allow deleting the last list or List 1
+        const t = translations[currentLang];
         if (Object.keys(todos).length <= 1 || listId === 'List 1') {
-            toastManager.show('Cannot delete this list', 'error');
+            toastManager.show(t.cannotDeleteList, 'error');
             return;
         }
 
-        if (confirm(`Are you sure you want to delete "${listId}" and all its tasks?`)) {
+        if (confirm(t.deleteListConfirm(listId))) {
             const oldTodos = { ...todos };
             try {
-                // Remove the list
                 delete todos[listId];
                 
-                // If we're deleting the current list, switch to another one
                 if (listId === currentList) {
                     currentList = Object.keys(todos)[0];
                 }
                 
-                // Update UI
                 updateListSelector();
                 renderTodos();
                 
-                // Save changes
                 await saveTodos();
-                toastManager.show('List deleted');
+                toastManager.show(t.listDeleted);
             } catch (error) {
-                // Revert changes on failure
                 todos = oldTodos;
                 updateListSelector();
                 renderTodos();
-                toastManager.show('Failed to delete list', 'error', false, 5000);
+                toastManager.show(t.failedToSave, 'error', false, 5000);
             }
         }
     }
-
-    // Event Listeners for List Management
-    listSelector.addEventListener('change', (e) => {
-        switchList(e.target.value);
-    });
-
-    renameListBtn.addEventListener('click', renameCurrentList);
-    addListBtn.addEventListener('click', addNewList);
 
     // Enhanced fetch with auth headers
     async function fetchWithAuth(url, options = {}) {
@@ -261,7 +381,12 @@ document.addEventListener('DOMContentLoaded', () => {
         sunIcon.style.display = isDark ? 'block' : 'none';
     }
 
-    // Initialize theme icons
+    // Load theme from localStorage on page load
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme) {
+        document.documentElement.setAttribute('data-theme', savedTheme);
+    }
+
     updateThemeIcons();
 
     themeToggle.addEventListener('click', () => {
@@ -272,6 +397,54 @@ document.addEventListener('DOMContentLoaded', () => {
         updateThemeIcons();
     });
 
+    // Language Toggle
+    langToggle.addEventListener('click', toggleLanguage);
+
+    // Edit Mode
+    function setEditMode(todo) {
+        const t = translations[currentLang];
+        editingTodo = todo;
+        todoTitleInput.value = todo.title;
+        todoDescInput.value = todo.description;
+        submitBtn.textContent = t.saveButton;
+        cancelEditBtn.style.display = 'inline-block';
+        autoResize(todoTitleInput);
+        autoResize(todoDescInput);
+        todoTitleInput.focus();
+        
+        todoList.querySelectorAll('.todo-item').forEach(item => {
+            if (item.dataset.id === todo.id) {
+                item.classList.add('editing');
+            } else {
+                item.classList.remove('editing');
+            }
+        });
+    }
+
+    function clearEditMode() {
+        const t = translations[currentLang];
+        editingTodo = null;
+        todoTitleInput.value = '';
+        todoDescInput.value = '';
+        submitBtn.textContent = t.addButton;
+        cancelEditBtn.style.display = 'none';
+        autoResize(todoTitleInput);
+        autoResize(todoDescInput);
+        
+        todoList.querySelectorAll('.todo-item').forEach(item => {
+            item.classList.remove('editing');
+        });
+    }
+
+    cancelEditBtn.addEventListener('click', clearEditMode);
+
+    // Truncate text for preview
+    function truncateText(text, maxLength = 50) {
+        if (!text) return '';
+        if (text.length <= maxLength) return text;
+        return text.substring(0, maxLength) + '...';
+    }
+
     // Todo Management
     async function loadTodos() {
         try {
@@ -279,9 +452,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!response.ok) throw new Error('Failed to load todos');
             const data = await response.json();
             initializeLists(data);
-            initializeDropdown(); // Initialize dropdown after data is loaded
+            initializeDropdown();
         } catch (error) {
-            toastManager.show('Failed to load todos', 'error', true);
+            const t = translations[currentLang];
+            toastManager.show(t.failedToLoad, 'error', true);
             console.error(error);
         }
     }
@@ -298,108 +472,98 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!response.ok) throw new Error('Failed to save todos');
             return true;
         } catch (error) {
-            toastManager.show('Failed to save todos', 'error');
+            const t = translations[currentLang];
+            toastManager.show(t.failedToSave, 'error');
             console.error(error);
-            throw error;  // Re-throw to handle in calling function
+            throw error;
         }
     }
 
     function createTodoElement(todo) {
+        const t = translations[currentLang];
         const li = document.createElement('li');
-        li.className = `todo-item ${todo.completed ? 'completed' : ''}`;
+        li.className = `todo-item ${todo.completed ? 'completed' : ''} ${editingTodo && editingTodo.id === todo.id ? 'editing' : ''}`;
+        li.dataset.id = todo.id;
         
-        // Add drag attributes only for non-completed items
         if (!todo.completed) {
             li.draggable = true;
-            li.setAttribute('data-todo-id', todo.text); // Using text as a simple identifier
+            li.setAttribute('data-todo-id', todo.id);
         }
+        
+        const titlePreview = truncateText(todo.title, 40);
+        const descPreview = truncateText(todo.description, 60);
         
         li.innerHTML = `
             <div class="checkbox-wrapper">
                 <input type="checkbox" ${todo.completed ? 'checked' : ''}>
             </div>
-            <span class="todo-text">${linkifyText(todo.text)}</span>
+            <div class="todo-content">
+                <span class="todo-title">${linkifyText(titlePreview)}</span>
+                ${descPreview ? `<span class="todo-description">${linkifyText(descPreview)}</span>` : ''}
+            </div>
             <button class="delete-btn" aria-label="Delete todo">×</button>
         `;
 
         const checkbox = li.querySelector('input');
         const checkboxWrapper = li.querySelector('.checkbox-wrapper');
-        const todoText = li.querySelector('.todo-text');
+        const todoContent = li.querySelector('.todo-content');
+        const deleteBtn = li.querySelector('.delete-btn');
         
-        // Add click handler to the wrapper
         checkboxWrapper.addEventListener('click', (e) => {
-            // Only trigger if clicking the wrapper (not the checkbox directly)
+            e.stopPropagation();
             if (e.target === checkboxWrapper) {
                 checkbox.checked = !checkbox.checked;
                 todo.completed = checkbox.checked;
                 renderTodos();
                 saveTodos();
-                toastManager.show(todo.completed ? 'Task completed! 🎉' : 'Task uncompleted');
+                toastManager.show(todo.completed ? t.taskCompleted : t.taskUncompleted);
             }
         });
         
-        checkbox.addEventListener('change', () => {
+        checkbox.addEventListener('change', (e) => {
+            e.stopPropagation();
             todo.completed = checkbox.checked;
             renderTodos();
             saveTodos();
-            toastManager.show(todo.completed ? 'Task completed! 🎉' : 'Task uncompleted');
+            toastManager.show(todo.completed ? t.taskCompleted : t.taskUncompleted);
         });
 
-        // Make text editable on click
-        todoText.addEventListener('click', (e) => {
-            // Don't trigger edit if clicking a link
+        // Click to edit - click on todo content to edit
+        todoContent.addEventListener('click', (e) => {
+            e.stopPropagation();
             if (e.target.tagName === 'A') return;
-            
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.value = todo.text;
-            input.className = 'edit-input';
-            
-            const originalText = todoText.innerHTML;
-            todoText.replaceWith(input);
-            input.focus();
-            
-            function saveEdit() {
-                const newText = input.value.trim();
-                if (newText && newText !== todo.text) {
-                    todo.text = newText;
-                    renderTodos();
-                    saveTodos();
-                    toastManager.show('Task updated');
-                } else {
-                    input.replaceWith(todoText);
-                    todoText.innerHTML = originalText;
-                }
-            }
-            
-            input.addEventListener('blur', saveEdit);
-            input.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    saveEdit();
-                } else if (e.key === 'Escape') {
-                    input.replaceWith(todoText);
-                    todoText.innerHTML = originalText;
-                }
-            });
+            setEditMode(todo);
         });
 
-        const deleteBtn = li.querySelector('.delete-btn');
-        deleteBtn.addEventListener('click', () => {
-            if (confirm(`Are you sure you want to delete "${todo.text}"?`)) {
+        // Also bind click to li as fallback
+        li.addEventListener('click', (e) => {
+            if (e.target.tagName === 'A') return;
+            if (e.target.tagName === 'INPUT') return;
+            if (e.target.tagName === 'BUTTON') return;
+            if (checkboxWrapper.contains(e.target)) return;
+            if (deleteBtn.contains(e.target)) return;
+            setEditMode(todo);
+        });
+
+        deleteBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (confirm(t.confirmDelete)) {
                 li.remove();
-                todos[currentList] = todos[currentList].filter(t => t !== todo);
+                todos[currentList] = todos[currentList].filter(t => t.id !== todo.id);
+                if (editingTodo && editingTodo.id === todo.id) {
+                    clearEditMode();
+                }
+                renderTodos();
                 saveTodos();
-                toastManager.show('Task deleted', 'error');
+                toastManager.show(t.taskDeleted, 'error');
             }
         });
 
-        // Add drag and drop event listeners for non-completed items
+        // Drag and drop
         if (!todo.completed) {
             li.addEventListener('dragstart', (e) => {
-                e.dataTransfer.setData('text/plain', todo.text);
+                e.dataTransfer.setData('text/plain', todo.id);
                 li.classList.add('dragging');
-                // Set a custom drag image (optional)
                 const dragImage = li.cloneNode(true);
                 dragImage.style.position = 'absolute';
                 dragImage.style.top = '-1000px';
@@ -431,11 +595,10 @@ document.addEventListener('DOMContentLoaded', () => {
                             li.parentNode.insertBefore(draggingItem, li.nextSibling);
                         }
                         
-                        // Update the todos array to match the new order
                         const activeTodos = todos[currentList].filter(t => !t.completed);
                         const completedTodos = todos[currentList].filter(t => t.completed);
                         const newOrder = [...document.querySelectorAll('.todo-item:not(.completed)')].map(item => {
-                            return activeTodos.find(t => t.text === item.getAttribute('data-todo-id'));
+                            return activeTodos.find(t => t.id === item.getAttribute('data-todo-id'));
                         });
                         todos[currentList] = [...newOrder, ...completedTodos];
                         saveTodos();
@@ -447,25 +610,21 @@ document.addEventListener('DOMContentLoaded', () => {
         return li;
     }
 
-    // Helper function to convert URLs in text to clickable links
     function linkifyText(text) {
-        // Updated regex that doesn't include trailing punctuation in the URL
         const urlRegex = /(https?:\/\/[^\s)]+)([)\s]|$)/g;
         return text.replace(urlRegex, (match, url, endChar) => {
-            // Return the URL as a link plus any trailing character
             return `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>${endChar}`;
         });
     }
 
     function renderTodos() {
+        const t = translations[currentLang];
         todoList.innerHTML = '';
         const currentTodos = todos[currentList] || [];
         
-        // Separate todos into active and completed
         const activeTodos = currentTodos.filter(todo => !todo.completed);
         const completedTodos = currentTodos.filter(todo => todo.completed);
         
-        // Create a container for active todos
         const activeTodosContainer = document.createElement('div');
         activeTodosContainer.className = 'active-todos';
         activeTodosContainer.addEventListener('dragover', (e) => {
@@ -480,20 +639,17 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         todoList.appendChild(activeTodosContainer);
         
-        // Render active todos
         activeTodos.forEach(todo => {
             activeTodosContainer.appendChild(createTodoElement(todo));
         });
         
-        // Add divider if there are both active and completed todos
         if (activeTodos.length > 0 && completedTodos.length > 0) {
             const divider = document.createElement('li');
             divider.className = 'todo-divider';
-            divider.textContent = 'Completed';
+            divider.textContent = t.completed;
             todoList.appendChild(divider);
         }
         
-        // Render completed todos
         completedTodos.forEach(todo => {
             todoList.appendChild(createTodoElement(todo));
         });
@@ -502,37 +658,88 @@ document.addEventListener('DOMContentLoaded', () => {
     // Event Listeners
     todoForm.addEventListener('submit', (e) => {
         e.preventDefault();
-        const text = todoInput.value.trim();
+        const t = translations[currentLang];
+        const title = todoTitleInput.value.trim();
+        const description = todoDescInput.value.trim();
         
-        if (text) {
-            const todo = { text, completed: false };
-            todos[currentList].push(todo);
-            renderTodos();
-            saveTodos();
-            todoInput.value = '';
-            toastManager.show('Task added');
+        if (title) {
+            if (editingTodo) {
+                const todo = todos[currentList].find(t => t.id === editingTodo.id);
+                if (todo) {
+                    todo.title = title;
+                    todo.description = description;
+                    renderTodos();
+                    saveTodos();
+                    toastManager.show(t.taskUpdated);
+                }
+                clearEditMode();
+            } else {
+                const todo = { 
+                    id: generateId(),
+                    title, 
+                    description, 
+                    completed: false 
+                };
+                todos[currentList].push(todo);
+                renderTodos();
+                saveTodos();
+                todoTitleInput.value = '';
+                todoDescInput.value = '';
+                autoResize(todoTitleInput);
+                autoResize(todoDescInput);
+                toastManager.show(t.taskAdded);
+            }
         }
     });
 
-    // Clear completed tasks
+    listSelector.addEventListener('change', (e) => {
+        switchList(e.target.value);
+    });
+
+    renameListBtn.addEventListener('click', renameCurrentList);
+    addListBtn.addEventListener('click', addNewList);
+
+    // Clear completed tasks or delete selected todo
     clearCompletedBtn.addEventListener('click', () => {
+        const t = translations[currentLang];
+        
+        // If editing a todo, delete the selected todo
+        if (editingTodo) {
+            if (confirm(t.confirmDeleteSelected)) {
+                todos[currentList] = todos[currentList].filter(t => t.id !== editingTodo.id);
+                clearEditMode();
+                renderTodos();
+                saveTodos();
+                toastManager.show(t.taskDeleted);
+            }
+            return;
+        }
+        
+        // Otherwise, clear completed tasks
         const currentTodos = todos[currentList];
         const completedCount = currentTodos.filter(todo => todo.completed).length;
         
         if (completedCount === 0) {
-            toastManager.show('No completed tasks to clear');
+            toastManager.show(t.noCompletedToClear);
             return;
         }
         
-        if (confirm(`Are you sure you want to delete ${completedCount} completed task${completedCount === 1 ? '' : 's'}?`)) {
+        if (confirm(t.clearCompletedConfirm(completedCount))) {
             todos[currentList] = currentTodos.filter(todo => !todo.completed);
             renderTodos();
             saveTodos();
-            toastManager.show(`Cleared ${completedCount} completed task${completedCount === 1 ? '' : 's'}`);
+            toastManager.show(t.clearedCompleted(completedCount));
         }
     });
 
     const initialize = async () => {
+        // Initialize language
+        document.documentElement.setAttribute('data-lang', currentLang);
+        updateLanguage();
+        
+        // Setup auto-resize
+        setupAutoResize();
+        
         fetch(`api/config`)
             .then(resp => resp.json())
             .then(config => {
@@ -540,8 +747,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     throw new Error(config.error);
                 }
 
-                document.getElementById('page-title').textContent = config.siteTitle;
-                document.getElementById('header-title').textContent = config.siteTitle;
+                pageTitle.textContent = config.siteTitle;
+                headerTitle.textContent = config.siteTitle;
                 if (listControls) listControls.style.display = config.singleList ? 'none' : '';
 
                 loadTodos();
@@ -549,9 +756,8 @@ document.addEventListener('DOMContentLoaded', () => {
             .catch(err => {
                 console.error('Error loading site config:', err);
                 toastManager.show(err, 'error', true);
-            })
+            });
 
-        // Register PWA Service Worker
         if ("serviceWorker" in navigator) {
             navigator.serviceWorker.register("/service-worker.js")
                 .then((reg) => console.log("Service Worker registered:", reg.scope))
